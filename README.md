@@ -7,8 +7,9 @@
 * **🔍 Smart Detection:** Scans the current working directory for common video formats (`mp4`, `mkv`, `avi`, `mov`, `wmv`, `flv`, `webm`), strictly ignoring case sensitivity.
 * **🛡️ Interactive Validation:** Halts execution and demands a manual `(y/n)` confirmation before processing, acting as a fail-safe against accidental CPU load or data modification.
 * **🎛️ Audio Optimization:** Leverages `ffmpeg` to strip video components entirely and compress the audio into a 64kbps mono channel at a 16000Hz sample rate.
-* **📂 Automated Segregation:** Automatically creates a `converted-mp3` directory and routes all successful output files there to maintain root directory cleanliness.
+* **📂 Automated Segregation:** Prompts for a target directory name (defaults to `converted-mp3`) and routes all successful output files there to maintain root directory cleanliness.
 * **📄 Audit Logging:** Generates a timestamped `.txt` execution report containing success/failure metrics and automatically moves it into the target output directory.
+* **🗑️ Post-Processing Cleanup:** Offers an optional prompt at the end of the operation to move the original video files to the system trash.
 
 ## 🛠️ Installation Guide
 
@@ -54,5 +55,7 @@ source ~/.zshrc
 ```bash
 mp3-convert
 ```
-4. Review the pre-flight validation dashboard and press `y` to confirm execution.
-5. Retrieve your optimized audio files and the execution report in the newly created `converted-mp3` folder.
+4. Provide your desired target folder name (or press Enter for default `converted-mp3`).
+5. Review the pre-flight validation dashboard and press `y` to confirm execution.
+6. Retrieve your optimized audio files and the execution report in the target folder.
+7. Choose whether to move the original video files to the system trash.

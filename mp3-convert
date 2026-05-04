@@ -1,17 +1,43 @@
 #!/usr/bin/env bash
 
 # Enable extended globbing and case-insensitive matching for all video extensions
-shopt -s nocaseglob extglob
+shopt -s nocaseglob extglob nullglob
+
+# 1. Dependency Validation
+if ! command -v ffmpeg &> /dev/null; then
+    echo "❌ ERROR: ffmpeg is not installed or not in PATH."
+    exit 1
+fi
+
+# 2. Write Permission Validation
+if [ ! -w . ]; then
+    echo "❌ ERROR: No write permission in the current directory."
+    exit 1
+fi
 
 # Array holding all detected video files in the current directory
 video_files=(*.+(mp4|mkv|avi|mov|wmv|flv|webm))
 
 # Failsafe: Exit immediately if no video files are found
-if [ ${#video_files[@]} -eq 0 ] || [ ! -e "${video_files[0]}" ]; then
+if [ ${#video_files[@]} -eq 0 ]; then
     echo "❌ No video files detected in the current directory."
     exit 1
 fi
 
+# Filter only readable regular files
+valid_files=()
+for f in "${video_files[@]}"; do
+    if [ -f "$f" ] && [ -r "$f" ]; then
+        valid_files+=("$f")
+    fi
+done
+
+if [ ${#valid_files[@]} -eq 0 ]; then
+    echo "❌ No readable video files detected in the current directory."
+    exit 1
+fi
+
+video_files=("${valid_files[@]}")
 total=${#video_files[@]}
 
 clear
@@ -21,6 +47,16 @@ echo "================================================="
 echo " Detected $total video file(s) ready for processing."
 echo "================================================="
 
+# Ask for directory
+read -p " 👉 Enter target folder name [converted-mp3]: " user_dir
+target_dir="${user_dir:-converted-mp3}"
+
+# 3. Output Directory Collision Check
+if [ -e "$target_dir" ] && [ ! -d "$target_dir" ]; then
+    echo " 🛑 ERROR: '$target_dir' exists but is not a directory."
+    exit 1
+fi
+
 # Force manual execution confirmation
 read -p " 👉 Proceed with batch conversion? (y/n): " confirm
 if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
@@ -29,11 +65,14 @@ if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
 fi
 
 # Initialize target directory for output segregation
-target_dir="converted-mp3"
 mkdir -p "$target_dir"
+if [ ! -d "$target_dir" ] || [ ! -w "$target_dir" ]; then
+    echo " 🛑 ERROR: Cannot create or write to directory '$target_dir'."
+    exit 1
+fi
 
 current=1
-report_file="Conversion-Report-$(date +%Y%m%d-%H%M%S).txt"
+report_file="$target_dir/Conversion-Report-$(date +%Y%m%d-%H%M%S).txt"
 success_list=""
 failed_list=""
 success_count=0
@@ -48,15 +87,27 @@ for f in "${video_files[@]}"; do
     echo " ✅ Completed     : $((current - 1)) file(s)"
     echo " ❌ Pending       : $((total - current)) file(s)"
     echo " 📁 Target Dir    : $target_dir/"
+    
+    perc=$(( (current - 1) * 100 / total ))
+    bar_width=30
+    filled=$(( (current - 1) * bar_width / total ))
+    empty=$(( bar_width - filled ))
+    
+    filled_str=""
+    empty_str=""
+    for ((i=0; i<filled; i++)); do filled_str+="█"; done
+    for ((i=0; i<empty; i++)); do empty_str+="░"; done
+    
+    echo " 📊 Total Progress: [$filled_str$empty_str] $perc%"
     echo "================================================="
-    echo " Real-time Progress & Speed:"
+    echo " Real-time File Progress (via FFmpeg):"
     
     # Strip extension from the original filename
     base_name="${f%.*}"
     output_file="$target_dir/${base_name}-converted.mp3"
     
-    # Execute FFmpeg and route output directly to the target directory
-    if ffmpeg -v warning -stats -i "$f" -vn -c:a libmp3lame -b:a 64k -ac 1 -ar 16000 "$output_file"; then
+    # Execute FFmpeg: Mono (ac 1), 64k, 16000Hz, overwrite (-y)
+    if ffmpeg -y -v warning -stats -i "$f" -vn -c:a libmp3lame -b:a 64k -ac 1 -ar 16000 "$output_file"; then
         success_list+="- [SUCCESS] $f -> $output_file\n"
         ((success_count++))
     else
@@ -78,13 +129,40 @@ echo "-------------------------------------------------" >> "$report_file"
 echo -e "$success_list" >> "$report_file"
 echo -e "$failed_list" >> "$report_file"
 
-# Auto-move the report into the target directory to keep the root clean
-mv "$report_file" "$target_dir/"
-
 clear
 echo "================================================="
 echo " 🎉 BATCH OPERATION COMPLETE!"
 echo " 📁 Audio MP3 files are ready in : $target_dir/"
-echo " 📄 Execution report saved at    : $target_dir/$report_file"
+echo " 📄 Execution report saved at    : $report_file"
 echo "================================================="
-cat "$target_dir/$report_file"
+
+filled_str=""
+for ((i=0; i<30; i++)); do filled_str+="█"; done
+echo " 📊 Total Progress: [$filled_str] 100%"
+echo "================================================="
+cat "$report_file"
+
+echo ""
+echo "================================================="
+read -p " 👉 Move original processed videos to trash? (y/n): " trash_confirm
+if [[ "$trash_confirm" =~ ^[Yy]$ ]]; then
+    for f in "${video_files[@]}"; do
+        if command -v gio &> /dev/null; then
+            gio trash "$f"
+        elif command -v trash-put &> /dev/null; then
+            trash-put "$f"
+        else
+            mkdir -p ~/.local/share/Trash/files
+            mv "$f" ~/.local/share/Trash/files/ 2>/dev/null || rm -f "$f"
+        fi
+    done
+    echo " 🗑️  Original videos moved to trash."
+    echo "================================================="
+fi
+
+echo ""
+echo " 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 "
+echo " ✨ Created by: https://github.com/RavenRidge98 ✨ "
+echo " 🚀 Thanks for using mp3-convert! Keep crushing it!🚀"
+echo " 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 🌟 "
+echo ""
