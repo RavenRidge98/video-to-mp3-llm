@@ -1,9 +1,3 @@
-🔥 **The Brutal Truth:**
-Relying on human memory to track system configurations and script logic is a systemic risk. An undocumented script is an operational liability. A robust `README.md` is mandatory infrastructure to ensure you, or anyone else, can understand and deploy this workflow without guessing. 
-
-Here is the complete, raw Markdown code for your `README.md`. You can copy the entire block directly.
-
-```markdown
 # 🎙️ mp3-convert: Batch Video-to-Audio Converter
 
 ## 🎯 Purpose and Objective
@@ -62,4 +56,3 @@ mp3-convert
 ```
 4. Review the pre-flight validation dashboard and press `y` to confirm execution.
 5. Retrieve your optimized audio files and the execution report in the newly created `converted-mp3` folder.
-```
