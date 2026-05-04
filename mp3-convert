@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+
+# Enable extended globbing and case-insensitive matching for all video extensions
+shopt -s nocaseglob extglob
+
+# Array holding all detected video files in the current directory
+video_files=(*.+(mp4|mkv|avi|mov|wmv|flv|webm))
+
+# Failsafe: Exit immediately if no video files are found
+if [ ${#video_files[@]} -eq 0 ] || [ ! -e "${video_files[0]}" ]; then
+    echo "❌ No video files detected in the current directory."
+    exit 1
+fi
+
+total=${#video_files[@]}
+
+clear
+echo "================================================="
+echo " 🔍 PRE-FLIGHT VALIDATION"
+echo "================================================="
+echo " Detected $total video file(s) ready for processing."
+echo "================================================="
+
+# Force manual execution confirmation
+read -p " 👉 Proceed with batch conversion? (y/n): " confirm
+if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
+    echo " 🛑 Process aborted. No files were modified."
+    exit 0
+fi
+
+# Initialize target directory for output segregation
+target_dir="converted-mp3"
+mkdir -p "$target_dir"
+
+current=1
+report_file="Conversion-Report-$(date +%Y%m%d-%H%M%S).txt"
+success_list=""
+failed_list=""
+success_count=0
+failed_count=0
+
+for f in "${video_files[@]}"; do
+    clear
+    echo "================================================="
+    echo " 🚀 EXECUTION DASHBOARD ($current of $total) "
+    echo "================================================="
+    echo " ⏳ Processing    : $f"
+    echo " ✅ Completed     : $((current - 1)) file(s)"
+    echo " ❌ Pending       : $((total - current)) file(s)"
+    echo " 📁 Target Dir    : $target_dir/"
+    echo "================================================="
+    echo " Real-time Progress & Speed:"
+    
+    # Strip extension from the original filename
+    base_name="${f%.*}"
+    output_file="$target_dir/${base_name}-converted.mp3"
+    
+    # Execute FFmpeg and route output directly to the target directory
+    if ffmpeg -v warning -stats -i "$f" -vn -c:a libmp3lame -b:a 64k -ac 1 -ar 16000 "$output_file"; then
+        success_list+="- [SUCCESS] $f -> $output_file\n"
+        ((success_count++))
+    else
+        failed_list+="- [FAILED] $f\n"
+        ((failed_count++))
+    fi
+    
+    ((current++))
+done
+
+# Compile and generate the final execution report
+echo "=================================================" > "$report_file"
+echo " FINAL CONVERSION REPORT " >> "$report_file"
+echo "=================================================" >> "$report_file"
+echo "Total Processed : $total" >> "$report_file"
+echo "Successful      : $success_count" >> "$report_file"
+echo "Failed          : $failed_count" >> "$report_file"
+echo "-------------------------------------------------" >> "$report_file"
+echo -e "$success_list" >> "$report_file"
+echo -e "$failed_list" >> "$report_file"
+
+# Auto-move the report into the target directory to keep the root clean
+mv "$report_file" "$target_dir/"
+
+clear
+echo "================================================="
+echo " 🎉 BATCH OPERATION COMPLETE!"
+echo " 📁 Audio MP3 files are ready in : $target_dir/"
+echo " 📄 Execution report saved at    : $target_dir/$report_file"
+echo "================================================="
+cat "$target_dir/$report_file"
